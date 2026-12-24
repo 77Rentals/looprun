@@ -264,6 +264,16 @@ mod signals {
         assert_eq!(case.state()["attempts"], 1);
     }
 
+    /// Stopping the agent must not depend on a program such as `kill` being there.
+    #[test]
+    fn ctrl_c_stops_the_agent_with_an_empty_path() {
+        let case = Case::new("slow", "");
+        let looprun = case.command().env("PATH", "").stdout(Stdio::null()).spawn().unwrap();
+        let agent = agent_pids(&case);
+        send("-INT", &looprun);
+        assert_stops(looprun, &agent, 130);
+    }
+
     #[test]
     fn an_ignored_hangup_stays_ignored_and_terminate_stops_the_agent() {
         let case = Case::new("slow", "");

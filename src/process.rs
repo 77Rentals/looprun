@@ -43,8 +43,11 @@ pub fn stop_on_signals() -> Result<()> {
     thread::spawn(move || {
         if let Some(signal) = signals.forever().next() {
             let running = running(); // held until we are gone
-            if let Some(pid) = *running {
-                kill_group(pid);
+            if let Some(pid) = *running
+                && let Err(e) = kill_group(pid)
+            {
+                // Not eprintln, which panics if the terminal is already gone.
+                let _ = writeln!(std::io::stderr(), "warning: the agent may still be running: {e}");
             }
             std::process::exit(128 + signal);
         }
@@ -159,22 +162,31 @@ fn text(buffer: &Buffer) -> String {
 }
 
 fn kill_tree(child: &mut Child) {
-    kill_group(child.id());
+    let _ = kill_group(child.id());
     let _ = child.kill(); // in case the tree kill was not available
 }
 
-fn kill_group(pid: u32) {
-    #[cfg(windows)]
-    let mut killer = {
-        let mut k = Command::new("taskkill");
-        k.args(["/T", "/F", "/PID", &pid.to_string()]);
-        k
+#[cfg(windows)]
+fn kill_group(pid: u32) -> std::io::Result<()> {
+    let mut killer = Command::new("taskkill");
+    killer.args(["/T", "/F", "/PID", &pid.to_string()]);
+    killer.stdout(Stdio::null()).stderr(Stdio::null()).status().map(|_| ())
+}
+
+#[cfg(unix)]
+fn kill_group(pid: u32) -> std::io::Result<()> {
+    // A negative id means a whole group, but -0 is our own group and -1 is
+    // every process we may signal, so neither must ever be sent.
+    let group = libc::pid_t::try_from(pid).ok().filter(|&id| id > 1);
+    let Some(group) = group else {
+        return Err(std::io::Error::other(format!("{pid} is not a process group")));
     };
-    #[cfg(unix)]
-    let mut killer = {
-        let mut k = Command::new("kill");
-        k.args(["-KILL", "--", &format!("-{pid}")]);
-        k
-    };
-    let _ = killer.stdout(Stdio::null()).stderr(Stdio::null()).status();
+    // SAFETY: kill takes two integers and touches no memory of ours. It is
+    // called directly so that stopping needs no other program.
+    if unsafe { libc::kill(-group, libc::SIGKILL) } == 0 {
+        return Ok(());
+    }
+    let error = std::io::Error::last_os_error();
+    // No such process: the group is already gone.
+    if error.raw_os_error() == Some(libc::ESRCH) { Ok(()) } else { Err(error) }
 }
