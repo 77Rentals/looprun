@@ -6,7 +6,33 @@ small program, works on Windows, Linux and macOS.
 
 The agent never decides that it is done. Your check does.
 
+An example run. The agent here is a stand-in that the tests use
+(`examples/fake_agent.rs`), not Claude, so it made up the dollar amounts. The
+folder path is shortened to `...`.
+
+    $ looprun run loop.toml
+    loop 'stand-in' in ...
+      check: not yet
+    attempt 1 of 3 ($0.50 left)
+      check: not yet
+    attempt 2 of 3 ($0.40 left)
+    done: the check passes
+    2 attempts, $0.20 spent
+
+## How it works
+
+The check runs before the first attempt, so a finished job costs nothing. Then:
+
+1. Run the agent once, with the last failure in its prompt, and save the cost.
+2. Stop if a protected file was changed.
+3. Run your check. If it passes, stop.
+4. Stop at a limit, a repeated failure or a broken agent. Otherwise go again.
+
 ## Try it
+
+Install it from a clone of this repo (Rust 1.89 or newer):
+
+    cargo install --path .
 
 You need to be logged in to Claude Code in the terminal (`claude`, then `/login`).
 
@@ -14,6 +40,9 @@ You need to be logged in to Claude Code in the terminal (`claude`, then `/login`
 
 The demo has a small Python file with bugs and tests that fail. The loop may
 spend up to $0.50.
+
+The demo needs `python` on your PATH. If yours is called `python3`, change it in
+`demo/loop.toml`.
 
 ## Your own loop
 
@@ -39,7 +68,7 @@ The starter file explains every setting. The important ones:
 | 1 | Something is set up wrong. |
 | 2 | It stopped and needs you. The message says why. |
 
-Running it again continues with the same counts. Raise a limit to give it more
+Running a stopped loop again continues with the same counts. Raise a limit to give it more
 room, or add `--reset` to start over. `--reset` also accepts the current
 version of the protected files.
 
