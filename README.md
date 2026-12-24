@@ -79,7 +79,11 @@ State and a log of every attempt are in `.looprun/<name>/` in the work folder.
 - Your own plugins, skills, settings and connectors are not loaded, which makes
   runs much cheaper. Set `personal_setup = true` under `[agent]` if a task needs them.
 - The cost is what Claude Code reports. If an attempt dies before reporting,
-  looprun counts the whole remaining budget as spent.
+  looprun counts the whole remaining budget as spent. Stopping looprun with
+  Ctrl+C stops the agent too, and an attempt cut short that way counts the same.
+- On Windows, npm installs programs as `.cmd` files, which need their full name.
+  If you installed Claude Code with npm, set `command = ["claude.cmd"]` under
+  `[agent]`. In your check, write `npm.cmd`, not `npm`.
 - Claude Code can go slightly over the budget it is given.
 - `protect` notices changes after an attempt. It does not prevent them, so keep
   your work in git.

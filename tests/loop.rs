@@ -202,3 +202,84 @@ fn the_starter_spec_is_valid() {
     assert!(said(&out).contains("never run"), "{}", said(&out));
     assert!(!looprun().arg("init").arg(&file).status().unwrap().success(), "never overwrites");
 }
+
+#[cfg(unix)]
+mod signals {
+    use std::process::{Child, Command, Stdio};
+    use std::thread::sleep;
+    use std::time::{Duration, Instant};
+
+    use super::{Case, said};
+
+    fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
+        let started = Instant::now();
+        while !done() {
+            assert!(started.elapsed() < Duration::from_secs(10), "timed out waiting until {what}");
+            sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// A zombie is already dead, it is only waiting to be collected.
+    fn alive(pid: &str) -> bool {
+        let out = Command::new("ps").args(["-o", "stat=", "-p", pid]).output().unwrap();
+        let stat = String::from_utf8_lossy(&out.stdout);
+        !stat.trim().is_empty() && !stat.trim().starts_with('Z')
+    }
+
+    fn send(signal: &str, looprun: &Child) {
+        let pid = looprun.id().to_string();
+        assert!(Command::new("kill").args([signal, &pid]).status().unwrap().success());
+    }
+
+    /// The agent's pid and its child's.
+    fn agent_pids(case: &Case) -> Vec<String> {
+        wait_for("the agent started", || !case.read("pids.txt").is_empty());
+        case.read("pids.txt").split_whitespace().map(String::from).collect()
+    }
+
+    fn assert_stops(mut looprun: Child, agent: &[String], code: i32) {
+        let mut status = None;
+        wait_for("looprun exited", || {
+            status = looprun.try_wait().unwrap();
+            status.is_some()
+        });
+        assert_eq!(status.unwrap().code(), Some(code));
+        for pid in agent {
+            wait_for("the agent was gone", || !alive(pid));
+        }
+    }
+
+    #[test]
+    fn ctrl_c_stops_the_agent_and_still_counts_its_cost() {
+        let case = Case::new("slow", "max_cost_usd = 1.0");
+        let looprun = case.command().stdout(Stdio::null()).spawn().unwrap();
+        let agent = agent_pids(&case);
+        assert!(agent.iter().all(|pid| alive(pid)));
+        send("-INT", &looprun);
+        assert_stops(looprun, &agent, 130);
+
+        let out = case.run();
+        assert!(said(&out).contains("budget"), "{}", said(&out));
+        assert_eq!(case.state()["spent_usd"], 1.0);
+        assert_eq!(case.state()["attempts"], 1);
+    }
+
+    #[test]
+    fn an_ignored_hangup_stays_ignored_and_terminate_stops_the_agent() {
+        let case = Case::new("slow", "");
+        // What nohup does: ignore the hangup, then become the program.
+        let looprun = Command::new("sh")
+            .args(["-c", "trap '' HUP; exec \"$0\" run \"$1\""])
+            .arg(env!("CARGO_BIN_EXE_looprun"))
+            .arg(case.dir.path().join("loop.toml"))
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let agent = agent_pids(&case);
+        send("-HUP", &looprun);
+        sleep(Duration::from_millis(500));
+        assert!(agent.iter().all(|pid| alive(pid)), "the hangup was ignored");
+        send("-TERM", &looprun);
+        assert_stops(looprun, &agent, 143);
+    }
+}

@@ -61,6 +61,8 @@ fn init(file: &Path) -> Result<ExitCode> {
 }
 
 fn run(spec: &Spec, reset: bool) -> Result<ExitCode> {
+    #[cfg(unix)]
+    process::stop_on_signals()?;
     let home = spec.home();
     let _lock = state::lock(&home)?; // released when this function ends
     let mut state = if reset { State::default() } else { State::load(&home)? };

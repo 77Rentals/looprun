@@ -18,6 +18,11 @@ fn main() {
         process::exit(if lines >= 3 { 0 } else { 1 });
     }
 
+    if mode == "sleeper" {
+        thread::sleep(Duration::from_secs(60));
+        return;
+    }
+
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).unwrap();
     if mode == "notify" {
@@ -44,6 +49,17 @@ fn main() {
             process::exit(1);
         }
         "hangs" => thread::sleep(Duration::from_secs(60)),
+        "slow" => {
+            // Like an agent running a long command: it has a child of its own.
+            let mut child = process::Command::new(env::current_exe().unwrap())
+                .arg("sleeper")
+                .stdin(process::Stdio::null())
+                .spawn()
+                .unwrap();
+            fs::write("pids.tmp", format!("{} {}", process::id(), child.id())).unwrap();
+            fs::rename("pids.tmp", "pids.txt").unwrap();
+            child.wait().unwrap();
+        }
         other => panic!("unknown mode {other}"),
     }
 }
