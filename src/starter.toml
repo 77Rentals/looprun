@@ -1,0 +1,35 @@
+# One loop. Run it with: looprun run <this file>
+
+name = "fix-tests"
+workdir = "."                      # relative to this file
+
+prompt = """
+Make the failing tests pass by fixing the code they test.
+"""
+
+# The agent may not change these. If it does, the loop stops and tells you.
+protect = ["tests"]
+
+[agent]
+model = "sonnet"
+permission_mode = "acceptEdits"    # may edit files in workdir without asking
+tools = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"]   # fewer is cheaper
+allowed_tools = []                 # run without asking, e.g. ["Bash(npm test)"]
+personal_setup = false             # true also loads your plugins and connectors
+timeout_minutes = 15               # for one attempt
+
+# The finish line. Exit code 0 means done. The agent's own opinion never counts.
+[check]
+command = ["python", "-m", "unittest", "discover", "-s", "tests"]
+timeout_minutes = 5
+
+[limits]
+max_attempts = 5
+max_cost_usd = 2.00                # for all attempts together
+max_minutes = 60                   # for one run of looprun
+stuck_after = 3                    # same failure this many times in a row
+
+# Optional: how to reach you when it stops. The message arrives on stdin.
+# [notify]
+# command = ["python", "notify.py"]
+# on_done = false

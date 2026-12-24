@@ -1,0 +1,21 @@
+name = "demo"
+
+prompt = """
+The tests for booking.py fail. Fix booking.py so that they pass.
+"""
+
+protect = ["test_booking.py"]
+
+[agent]
+model = "sonnet"
+timeout_minutes = 5
+
+[check]
+command = ["python", "-m", "unittest", "test_booking"]
+timeout_minutes = 1
+
+[limits]
+max_attempts = 3
+max_cost_usd = 0.50
+max_minutes = 15
+stuck_after = 2
