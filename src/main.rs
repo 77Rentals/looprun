@@ -76,7 +76,8 @@ fn run(spec: &Spec, reset: bool) -> Result<ExitCode> {
         Ok(ending) => (ending.to_string(), *ending == Ending::Done),
         Err(e) => (format!("stopped: {e:#}"), false),
     };
-    println!("{message}\n{} attempts, ${:.2} spent", state.attempts, state.spent_usd);
+    let plural = if state.attempts == 1 { "" } else { "s" };
+    println!("{message}\n{} attempt{plural}, ${:.2} spent", state.attempts, state.spent_usd);
 
     if let Some(notify) = &spec.notify
         && (!done || notify.on_done)

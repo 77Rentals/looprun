@@ -139,6 +139,14 @@ fn continuing_without_a_new_attempt_is_not_a_repeated_failure() {
 }
 
 #[test]
+fn counts_a_single_attempt_in_the_singular() {
+    let case = Case::new("works", "");
+    fs::write(case.dir.path().join("work.txt"), "a\nb\n").unwrap();
+    let out = case.run();
+    assert!(said(&out).contains("1 attempt, $0.10 spent"), "{}", said(&out));
+}
+
+#[test]
 fn stops_at_the_budget() {
     let case = Case::new("lazy", "max_cost_usd = 0.15\nstuck_after = 99\nmax_attempts = 99");
     assert!(said(&case.run()).contains("budget"));

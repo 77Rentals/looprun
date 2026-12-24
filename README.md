@@ -1,5 +1,7 @@
 # looprun
 
+[![test](https://github.com/77Rentals/looprun/actions/workflows/test.yml/badge.svg)](https://github.com/77Rentals/looprun/actions/workflows/test.yml)
+
 Runs Claude Code on a task, checks the result with a command you choose, and
 repeats until the check passes or a limit is reached. Written in Rust, one
 small program, works on Windows, Linux and macOS.
@@ -68,11 +70,15 @@ The starter file explains every setting. The important ones:
 | 1 | Something is set up wrong. |
 | 2 | It stopped and needs you. The message says why. |
 
-Running a stopped loop again continues with the same counts. Raise a limit to give it more
-room, or add `--reset` to start over. `--reset` also accepts the current
-version of the protected files.
+A mistyped command or flag also exits with 2. On Linux and macOS, a signal that
+stops looprun exits with 129 (hangup), 130 (Ctrl+C) or 143 (terminate).
 
-State and a log of every attempt are in `.looprun/<name>/` in the work folder.
+Running a stopped loop again continues with the same counts. Raise a limit to
+give it more room, or add `--reset` to start over. `--reset` also accepts the
+current version of the protected files.
+
+State and a log of every finished attempt are in `.looprun/<name>/` in the work
+folder.
 
 ## Good to know
 
@@ -97,3 +103,5 @@ State and a log of every attempt are in `.looprun/<name>/` in the work folder.
     cargo install --path .
 
 The tests use a fake agent, so they cost nothing.
+
+Made by [Sebastian Ruiz](https://sebastianruiz.online).

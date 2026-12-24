@@ -11,6 +11,7 @@ Make the failing tests pass by fixing the code they test.
 protect = ["tests"]
 
 [agent]
+# command = ["claude"]             # with npm on Windows: ["claude.cmd"]
 model = "sonnet"
 permission_mode = "acceptEdits"    # may edit files in workdir without asking
 tools = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"]   # fewer is cheaper
@@ -20,6 +21,7 @@ timeout_minutes = 15               # for one attempt
 
 # The finish line. Exit code 0 means done. The agent's own opinion never counts.
 [check]
+# If your system calls Python python3, write that here.
 command = ["python", "-m", "unittest", "discover", "-s", "tests"]
 timeout_minutes = 5
 
